@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ImageResizer - 图片缩放工具</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:-apple-system,'Segoe UI',sans-serif;background:#0f172a;color:#e2e8f0;min-height:100vh;}
+.app{max-width:700px;margin:0 auto;padding:20px;}
+.header{text-align:center;margin-bottom:20px;}
+.header h1{font-size:1.5em;} .header h1 span{color:#14b8a6;}
+.drop-zone{border:3px dashed #334155;border-radius:12px;padding:50px;text-align:center;cursor:pointer;transition:all 0.2s;}
+.drop-zone:hover,.drop-zone.drag{background:#1e293b;border-color:#14b8a6;}
+.drop-zone input{display:none;}
+.drop-zone p{color:#64748b;font-size:14px;}
+.card{background:#1e293b;border-radius:12px;padding:20px;margin-bottom:16px;}
+.card h2{font-size:14px;color:#94a3b8;margin-bottom:12px;}
+.row{display:flex;gap:12px;margin-bottom:12px;}
+.row input{flex:1;background:#0f172a;border:1px solid #334155;border-radius:8px;color:#e2e8f0;padding:12px;}
+.row input:focus{outline:none;border-color:#14b8a6;}
+.btn{padding:12px 24px;background:#14b8a6;color:#000;border:none;border-radius:8px;cursor:pointer;font-size:14px;font-weight:500;}
+.btn:hover{background:#0d9488;}
+.result{display:flex;gap:16px;align-items:center;background:#0f172a;border-radius:8px;padding:16px;margin-top:12px;}
+.result img{max-width:200px;border-radius:8px;}
+.result .info{flex:1;}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header"><h1>Image<span>Resizer</span></h1></div>
+  
+  <div class="drop-zone" id="drop-zone" onclick="document.getElementById('file-input').click()">
+    <p>拖拽图片或点击上传</p>
+    <p style="font-size:12px;margin-top:8px">支持 JPG, PNG, WebP, GIF</p>
+    <input type="file" id="file-input" accept="image/*" onchange="handleFile(this.files[0])">
+  </div>
+  
+  <div class="card">
+    <h2>缩放设置</h2>
+    <div class="row">
+      <input type="number" id="width" placeholder="宽度(px)" value="800">
+      <input type="number" id="height" placeholder="高度(px)" value="600">
+    </div>
+    <div class="row">
+      <input type="number" id="quality" min="10" max="100" value="85" placeholder="质量(%)">
+      <select id="format" style="background:#0f172a;border:1px solid #334155;border-radius:8px;color:#e2e8f0;padding:12px;width:120px">
+        <option>JPEG</option><option>PNG</option><option>WebP</option>
+      </select>
+    </div>
+    <button class="btn" onclick="resize()" id="resize-btn" disabled>缩放图片</button>
+  </div>
+  
+  <div class="card" id="result-card" style="display:none">
+    <h2>结果</h2>
+    <div class="result" id="result"></div>
+  </div>
+</div>
+
+<script>
+let currentFile = null;
+let currentImg = null;
+
+const dropZone = document.getElementById('drop-zone');
+dropZone.ondragover = e => { e.preventDefault(); dropZone.classList.add('drag'); };
+dropZone.ondragleave = () => dropZone.classList.remove('drag');
+dropZone.ondrop = e => { e.preventDefault(); dropZone.classList.remove('drag'); if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]); };
+
+function handleFile(file) {
+  if (!file || !file.type.startsWith('image/')) return;
+  currentFile = file;
+  
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      currentImg = img;
+      document.getElementById('width').value = img.width;
+      document.getElementById('height').value = img.height;
+      document.getElementById('resize-btn').disabled = false;
+      
+      document.getElementById('result-card').style.display = 'block';
+      document.getElementById('result').innerHTML = `
+        <img src="${e.target.result}" id="preview-img">
+        <div class="info">
+          <div>原始尺寸: ${img.width} x ${img.height}</div>
+          <div>文件大小: ${(file.size/1024).toFixed(1)} KB</div>
+        </div>
+      `;
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function resize() {
+  if (!currentImg) return;
+  
+  const width = parseInt(document.getElementById('width').value) || currentImg.width;
+  const height = parseInt(document.getElementById('height').value) || currentImg.height;
+  const quality = parseInt(document.getElementById('quality').value) / 100;
+  const format = document.getElementById('format').value.toLowerCase();
+  const mimeType = format === 'png' ? 'image/png' : format === 'webp' ? 'image/webp' : 'image/jpeg';
+  
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(currentImg, 0, 0, width, height);
+  
+  const dataUrl = canvas.toDataURL(mimeType, quality);
+  const newName = currentFile.name.replace(/\.[^.]+$/, `_${width}x${height}.${format}`);
+  
+  document.getElementById('preview-img').src = dataUrl;
+  const sizeKB = (dataUrl.length * 0.75 / 1024).toFixed(1);
+  document.getElementById('result').innerHTML = `
+    <img src="${dataUrl}" id="preview-img">
+    <div class="info">
+      <div>新尺寸: ${width} x ${height}</div>
+      <div>估算大小: ${sizeKB} KB</div>
+      <a href="${dataUrl}" download="${newName}" style="display:inline-block;margin-top:8px;padding:8px 16px;background:#14b8a6;color:#000;border-radius:6px;text-decoration:none">下载图片</a>
+    </div>
+  `;
+}
+</script>
+</body>
+</html>
